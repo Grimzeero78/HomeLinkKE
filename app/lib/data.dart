@@ -95,7 +95,7 @@ const reportReasons = [
   'Poster is not the landlord', 'Misleading photos', 'Other'
 ];
 const boostAmountKes = 200;
-const boostDays = 7;
+const boostDays = 30;
 
 const quickStudentQuestions = [
   'Is it still available?',

@@ -205,7 +205,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
               Expanded(child: FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 40), textStyle: const TextStyle(fontSize: 13)),
                 onPressed: () => _act(() => context.read<AppState>().api.adminBoost((b['id'] as num).toInt(), true),
-                    'Boost approved — live for 7 days'),
+                    'Boost approved — live for a month'),
                 child: const Text('Approve boost'))),
             ]),
           ])),

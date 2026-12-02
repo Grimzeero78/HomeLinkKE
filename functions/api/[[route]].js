@@ -764,7 +764,7 @@ export async function onRequest(context) {
         const u = need(['LANDLORD']);
         const id = N(seg[1]);
         const own = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(id).first();
-        if (!own || own.ownerId !== u.id) return bad('Listing not found', 404);
+        if (!own || own.ownerId !== u.id || own.status === 'REMOVED') return bad('Listing not found', 404);
         if (own.boostedUntil && own.boostedUntil > Date.now()) return bad('This listing is already boosted');
         if (own.hidden) return bad('Show this listing first — renters cannot see it while it is hidden');
         const pend = await env.DB.prepare("SELECT id FROM boosts WHERE listingId = ? AND status = 'PENDING'").bind(id).first();
@@ -774,8 +774,17 @@ export async function onRequest(context) {
         // the landlord must leave a trail: the M-Pesa code OR the name the money came from —
         // otherwise the admin has nothing to match the KES 200 against and confirms blind
         if (!S(b.mpesaCode) && !S(b.senderName)) return bad('Add the M-Pesa confirmation code or the name you sent from');
+        // code is normalized to bare uppercase alphanumerics (M-Pesa format) and one code
+        // can only ever back ONE boost request — no replaying the same confirmation code
+        const code = S(b.mpesaCode).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15);
+        const sname = S(b.senderName).slice(0, 60);
+        if (!code && !sname) return bad('Add the M-Pesa confirmation code or the name you sent from');
+        if (code) {
+          const dup = await env.DB.prepare('SELECT id FROM boosts WHERE mpesaCode = ?').bind(code).first();
+          if (dup) return bad('That M-Pesa code was already used for another boost');
+        }
         await env.DB.prepare('INSERT INTO boosts (listingId, userId, town, mpesaCode, senderName, createdAt) VALUES (?,?,?,?,?,?)')
-          .bind(id, u.id, S(own.town), S(b.mpesaCode).slice(0, 40), S(b.senderName).slice(0, 60), Date.now()).run();
+          .bind(id, u.id, S(own.town), code, sname, Date.now()).run();
         return ok();
       }
       // browse/search
@@ -1056,7 +1065,10 @@ export async function onRequest(context) {
         const req = await env.DB.prepare('SELECT * FROM boosts WHERE id = ?').bind(N(seg[2])).first();
         if (!req || req.status !== 'PENDING') return bad('Request not found', 404);
         if (b.decision === 'approve') {
-          const until = Date.now() + 7 * DAY;
+          const ownB = await env.DB.prepare('SELECT id, boostedUntil FROM listings WHERE id = ?').bind(req.listingId).first();
+          if (!ownB) return bad('Listing not found', 404);
+          if (ownB.boostedUntil && ownB.boostedUntil > Date.now()) return bad('That listing is already boosted — decline this request instead');
+          const until = Date.now() + 30 * DAY;
           await env.DB.batch([
             env.DB.prepare("UPDATE boosts SET status = 'ACTIVE', until = ? WHERE id = ?").bind(until, req.id),
             env.DB.prepare('UPDATE listings SET boostedUntil = ? WHERE id = ?').bind(until, req.listingId)

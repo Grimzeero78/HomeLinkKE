@@ -81,13 +81,13 @@ async function viewAdmin(tab) {
           ${b.senderName ? ` · sent from: <b>${esc(b.senderName)}</b>` : ''}</div>
         <p class="hint-t" style="margin-top:6px">Check that KES 200 arrived on ${esc(paybill)} (Isaac Bridget) — match the code, or the sender name against the landlord's phone above — then activate.</p>
         <div class="row-acts">
-          <button class="btn btn-green btn-sm" data-d="approve">${ic('check')} Confirm & boost 7 days</button>
+          <button class="btn btn-green btn-sm" data-d="approve">${ic('check')} Confirm & boost 1 month</button>
           <button class="btn btn-danger btn-sm" data-d="decline">Decline</button>
         </div>
       </div>`).join('') : emptyBox('No pending boosts', 'Boost payments awaiting confirmation will appear here.');
     body.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
       const res = await api('/admin/boosts/' + b.closest('[data-b]').dataset.b, { body: { decision: b.dataset.d } });
-      if (res.ok) { toast(b.dataset.d === 'approve' ? 'Boost activated for 7 days' : 'Declined'); viewAdmin('boosts'); } else toast(res.error, true);
+      if (res.ok) { toast(b.dataset.d === 'approve' ? 'Boost activated for a month' : 'Declined'); viewAdmin('boosts'); } else toast(res.error, true);
     });
   }
 
